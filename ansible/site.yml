@@ -1,0 +1,48 @@
+---
+# Configure the web server: Nginx + a simple index page.
+# In this demo the instance also bootstraps Nginx via user_data so the stack
+# works with zero manual steps; this playbook is the configuration-management
+# version of the same job, run over SSM or a bastion in a real environment.
+- name: Configure web server
+  hosts: web
+  become: true
+
+  tasks:
+    - name: Update all packages
+      ansible.builtin.dnf:
+        name: "*"
+        state: latest
+        update_only: true
+
+    - name: Install Nginx
+      ansible.builtin.dnf:
+        name: nginx
+        state: present
+
+    - name: Deploy index page
+      ansible.builtin.copy:
+        dest: /usr/share/nginx/html/index.html
+        mode: "0644"
+        content: |
+          <!DOCTYPE html>
+          <html lang="en">
+          <head><meta charset="utf-8"><title>portfolio-web</title></head>
+          <body>
+            <h1>It works.</h1>
+            <p>Served by Nginx on EC2, behind an Application Load Balancer.
+               Infrastructure defined in Terraform, configuration in Ansible.</p>
+          </body>
+          </html>
+      notify: Restart Nginx
+
+    - name: Enable and start Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Restart Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: restarted
